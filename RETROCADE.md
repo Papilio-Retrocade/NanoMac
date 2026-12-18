@@ -1,7 +1,9 @@
 # NanoMac on the Papilio Retrocade
 
 Port of the Mac Plus core to the Papilio Retrocade (Tang Primer 20K core board, 16-bit SDRAM, ESP32-S3 companion).
-Status: builds in Gowin; **not yet tested on the board** (see "Not verified").
+Status: builds in Gowin (Dec 17 2026, Education 1.9.11.03): logic 68%, registers 36%, **BSRAM 45/46**, no timing violations
+(clk_x5 188 MHz vs 78, clk_pixel 48 vs 15.6, clk_hdmi 93 vs 25.2). **Not yet tested on the board** (see "Not verified").
+BSRAM is nearly full; the frame buffer is ten 1Kx18 slabs per buffer because one 9728x18 array makes Gowin use 18 BSRAM per buffer.
 
 ## What differs from the Nano 20K version
 
