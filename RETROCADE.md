@@ -1,0 +1,46 @@
+# NanoMac on the Papilio Retrocade
+
+Port of the Mac Plus core to the Papilio Retrocade (Tang Primer 20K core board, 16-bit SDRAM, ESP32-S3 companion).
+Status: builds in Gowin (Dec 17 2026, Education 1.9.11.03): logic 68%, registers 36%, **BSRAM 45/46**, no timing violations
+(clk_x5 188 MHz vs 78, clk_pixel 48 vs 15.6, clk_hdmi 93 vs 25.2). **Not yet tested on the board** (see "Not verified").
+BSRAM is nearly full; the frame buffer is ten 1Kx18 slabs per buffer because one 9728x18 array makes Gowin use 18 BSRAM per buffer.
+
+## What differs from the Nano 20K version
+
+| Area | Change |
+|---|---|
+| Top | `src/tang/retrocade/top.sv`, pins in `nanomac.cst`, constraints in `nanomac.sdc` |
+| SDRAM | `sdram.v`: 16-bit chip, 13-bit address, no CKE, chip select on L14 |
+| ROM | Read from flash at 0x300000 (upstream: 0x480000, past the end of the 4 MB flash). Outside the 2 MB the FPGA Companion erases at 0x100000. |
+| HDMI | `fb_video.sv` + `hdmi_640x480.sv`: the Mac picture (512x342, 1 bpp) is written into a double-buffered block RAM frame buffer (2 x 9,728 x 18 bit, about 20 BSRAM) and sent out as standard 640x480 @ 60 Hz, audio at 48 kHz. Picture is centered with black borders. Fixes upstream issue #2. |
+| Buttons / MIDI | The Retrocade has none; tied off |
+
+## Build
+
+Gowin IDE 1.9.11.03 (Education works):
+
+    gw_sh src/build_retrocade.tcl
+
+The "Running inference" stage takes about **36 minutes** with this core (the same happens on the stock Nano 20K project and is reported in upstream issue #8). It is not a hang. The slow part is the 12 KB `track_buffer` in `floppy_track_buffer.v`; restructuring it did not help and broke inference, so it is left as upstream has it. Budget about 40 minutes per build.
+
+## Installing the Mac ROM
+
+Apple's ROM is not included. Use a ROM dump from your own Mac Plus (64 or 128 KiB):
+
+    python scripts/install_rom.py --check-only plusrom.bin      # validate only
+    python scripts/install_rom.py <board-ip> plusrom.bin        # write to flash at 0x300000 and read back
+
+The script checks the Mac ROM checksum, then uses the ESP32 bootloader's `/fpga-flash-write` and `/fpga-flash-read` endpoints on port 3232. It needs a bootloader with those endpoints (Papilio data-flash bootloader 0.1.4 or later); this has not been confirmed on the board.
+
+## Simulation
+
+`sim/fb_video_tb.sv` feeds a synthetic Mac video stream with the real 704x370 timing into `fb_video` and checks that every HDMI frame is exactly one Mac frame, at the right place, with black borders and no tearing. Result with iverilog: 10 consecutive frames, 0 torn, 0 wrong pixels of 1,751,040, also at four other start phases.
+
+    iverilog -g2012 -o fb.vvp sim/fb_video_tb.sv src/tang/retrocade/fb_video.sv sim/osd_u8g2_sim.v && vvp fb.vvp
+
+## Not verified
+
+- Anything on hardware: Happy Mac boot, floppies, SCSI, keyboard, mouse, HDMI on a monitor.
+- ROM read from flash at 78 MHz with the ESP32 sharing the chip (the C64 port left the flash in continuous-read mode once; the Companion's flash recovery may be needed). Fallback if unreliable: copy the ROM into SDRAM at boot.
+- Pixel alignment of the real core against the frame buffer constants (`H_FIRST=183`, `V_FIRST=27`) and the OSD offsets.
+- The 16-bit SDRAM controller.
