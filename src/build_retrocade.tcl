@@ -74,7 +74,6 @@ set_option -use_reconfign_as_gpio 0
 set_option -use_mode_as_gpio 0
 set_option -use_i2c_as_gpio 0
 set_option -use_cpu_as_gpio 0
-set_option -rw_check_on_ram 0
 set_option -user_code 00000001
 set_option -multi_boot 0
 set_option -mspi_jump 0

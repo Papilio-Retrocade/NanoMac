@@ -131,13 +131,27 @@ end
 // the two buffers
 // ------------------------------------------------------------------
 
-(* syn_ramstyle = "block_ram" *) reg [17:0] fb_a [0:9727];
-(* syn_ramstyle = "block_ram" *) reg [17:0] fb_b [0:9727];
-
-always @(posedge clk_mac) begin
-    if(wr_en && !wr_bank) fb_a[wr_addr] <= wr_data;
-    if(wr_en &&  wr_bank) fb_b[wr_addr] <= wr_data;
-end
+// Each buffer is ten 1024 x 18 slabs (one BSRAM each). One 9728 x 18
+// array makes Gowin pick the 16K x 1 shape and use 18 BSRAM per buffer.
+localparam SLABS = 10;
+reg [17:0] rd_a [0:SLABS-1];
+reg [17:0] rd_b [0:SLABS-1];
+reg [13:0] rd_addr;    // word the shift register loads next
+genvar gi;
+generate
+    for(gi = 0; gi < SLABS; gi = gi + 1) begin : slab
+        (* syn_ramstyle = "block_ram" *) reg [17:0] ma [0:1023];
+        (* syn_ramstyle = "block_ram" *) reg [17:0] mb [0:1023];
+        always @(posedge clk_mac) begin
+            if(wr_en && !wr_bank && wr_addr[13:10] == gi) ma[wr_addr[9:0]] <= wr_data;
+            if(wr_en &&  wr_bank && wr_addr[13:10] == gi) mb[wr_addr[9:0]] <= wr_data;
+        end
+        always @(posedge clk_hdmi) begin
+            rd_a[gi] <= ma[rd_addr[9:0]];
+            rd_b[gi] <= mb[rd_addr[9:0]];
+        end
+    end
+endgenerate
 
 // ------------------------------------------------------------------
 // HDMI side
@@ -159,12 +173,10 @@ wire in_pic = cx >= X0 && cx < X0 + 512 && cy >= Y0 && cy < Y0 + 342;
 wire pre_pic = cx == X0 - 1 && cy == Y0;       // clock before the first pixel
 wire frame_start = cx == 11'd0 && cy == Y0 - 2;
 
-reg [13:0] rd_addr;    // word the shift register loads next
-reg [17:0] q_a, q_b;
-always @(posedge clk_hdmi) begin
-    q_a <= fb_a[rd_addr];
-    q_b <= fb_b[rd_addr];
-end
+reg [3:0] rd_slab;     // slab of the address the RAM output belongs to
+always @(posedge clk_hdmi) rd_slab <= rd_addr[13:10];
+wire [17:0] q_a = rd_a[rd_slab];
+wire [17:0] q_b = rd_b[rd_slab];
 wire [17:0] q = rd_bank ? q_b : q_a;
 
 reg [17:0] sh;

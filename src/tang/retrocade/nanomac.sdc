@@ -7,7 +7,7 @@ create_clock -name clk_pixel -period 64.103 -waveform {0 32.05} [get_nets {clk_p
 
 // HDMI side: 126 MHz serializer clock and the 25.2 MHz pixel clock
 create_clock -name clk_hdmi_x5 -period 7.937 -waveform {0 3.97} [get_nets {clk_hdmi_x5}]
-create_clock -name clk_hdmi -period 39.683 -waveform {0 19.84} [get_nets {clk_hdmi}]
+create_clock -name clk_hdmi -period 39.683 -waveform {0 19.84} [get_pins {clk_div_hdmi/clkdiv_inst/CLKOUT}]
 
 // SPI from the ESP32 is asynchronous to everything
 create_clock -name spi_io_clk -period 50 -waveform {0 25} [get_ports {pmod_companion_clk}]
