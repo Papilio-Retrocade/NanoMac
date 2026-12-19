@@ -2,7 +2,7 @@
 
 Port of the Mac Plus core to the Papilio Retrocade (Tang Primer 20K core board, 16-bit SDRAM, ESP32-S3 companion).
 Status: builds in Gowin (Dec 17 2026, Education 1.9.11.03): logic 68%, registers 36%, **BSRAM 45/46**, no timing violations
-(clk_x5 188 MHz vs 78, clk_pixel 48 vs 15.6, clk_hdmi 93 vs 25.2). **Tested on the board (Dec 19 2026):** with a Mac Plus ROM installed the core boots to the flashing question-mark disk screen on a standard 640x480 HDMI picture (see "Not verified" for what is still open).
+(clk_x5 188 MHz vs 78, clk_pixel 48 vs 15.6, clk_hdmi 93 vs 25.2). **Tested on the board (Dec 19 2026):** with a Mac Plus ROM installed the core boots System 6.0.7 from an 800K floppy image on the SD card to the Finder desktop, on a standard 640x480 HDMI picture (see "Not verified" for what is still open).
 BSRAM is nearly full; the frame buffer is ten 1Kx18 slabs per buffer because one 9728x18 array makes Gowin use 18 BSRAM per buffer.
 
 ## What differs from the Nano 20K version
@@ -62,7 +62,10 @@ Top row (bits 31..0 of the vector): ROM phases | RAM phases | heartbeat; then RO
 count | highest read address; RAM write count | highest write address; highest ROM word address | CPU reset count; ROM words 2,3
 (the reset PC); flags | ROM cycle count. Decoder: see the Journey notes. Off by default.
 
-## Testing without Apple software
+## Floppy images
 
-A zero-filled 800K image is not a Mac volume and the ROM ignores it (it only shows that the SD card mounts it). A floppy or SCSI
-test needs a real bootable image (e.g. System 6 or 7) that you own.
+The floppy images are raw 800K (819200 byte) sector images. Disk Copy 4.2 files (84 byte header, usually 838484 bytes with tag
+bytes) need the header and tags stripped: the data is bytes 84 .. 84+819200. A zero-filled image is not a Mac volume and the ROM
+ignores it. Upload with `curl -X POST "http://<board-ip>:3232/rom-load?name=system.dsk" --data-binary @system.dsk`, press
+Reset in the OSD and the Mac boots from it. Tested with Apple's System 6.0.7 "System Tools" disk (800K): "Welcome to Macintosh",
+then the Finder with the System Tools disk icon and the Trash.
