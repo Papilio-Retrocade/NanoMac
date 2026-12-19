@@ -2,7 +2,7 @@
 
 Port of the Mac Plus core to the Papilio Retrocade (Tang Primer 20K core board, 16-bit SDRAM, ESP32-S3 companion).
 Status: builds in Gowin (Dec 17 2026, Education 1.9.11.03): logic 68%, registers 36%, **BSRAM 45/46**, no timing violations
-(clk_x5 188 MHz vs 78, clk_pixel 48 vs 15.6, clk_hdmi 93 vs 25.2). **Not yet tested on the board** (see "Not verified").
+(clk_x5 188 MHz vs 78, clk_pixel 48 vs 15.6, clk_hdmi 93 vs 25.2). **Tested on the board (Dec 19 2026):** with a Mac Plus ROM installed the core boots to the flashing question-mark disk screen on a standard 640x480 HDMI picture (see "Not verified" for what is still open).
 BSRAM is nearly full; the frame buffer is ten 1Kx18 slabs per buffer because one 9728x18 array makes Gowin use 18 BSRAM per buffer.
 
 ## What differs from the Nano 20K version
@@ -11,7 +11,7 @@ BSRAM is nearly full; the frame buffer is ten 1Kx18 slabs per buffer because one
 |---|---|
 | Top | `src/tang/retrocade/top.sv`, pins in `nanomac.cst`, constraints in `nanomac.sdc` |
 | SDRAM | `sdram.v`: 16-bit chip, 13-bit address, no CKE, chip select on L14 |
-| ROM | Read from flash at 0x300000 (upstream: 0x480000, past the end of the 4 MB flash). Outside the 2 MB the FPGA Companion erases at 0x100000. |
+| ROM | Read from flash at 0x280000 (upstream: 0x480000, past the end of the 4 MB flash). Outside the 2 MB the FPGA Companion erases at 0x100000 and clear of the Atari ST core's TOS images at 0x300000-0x37FFFF. |
 | HDMI | `fb_video.sv` + `hdmi_640x480.sv`: the Mac picture (512x342, 1 bpp) is written into a double-buffered block RAM frame buffer (2 x 9,728 x 18 bit, about 20 BSRAM) and sent out as standard 640x480 @ 60 Hz, audio at 48 kHz. Picture is centered with black borders. Fixes upstream issue #2. |
 | Buttons / MIDI | The Retrocade has none; tied off |
 
@@ -28,7 +28,7 @@ The "Running inference" stage takes about **36 minutes** with this core (the sam
 Apple's ROM is not included. Use a ROM dump from your own Mac Plus (64 or 128 KiB):
 
     python scripts/install_rom.py --check-only plusrom.bin      # validate only
-    python scripts/install_rom.py <board-ip> plusrom.bin        # write to flash at 0x300000 and read back
+    python scripts/install_rom.py <board-ip> plusrom.bin        # write to flash at 0x280000 and read back
 
 The script checks the Mac ROM checksum, then uses the ESP32 bootloader's `/fpga-flash-write` and `/fpga-flash-read` endpoints on port 3232. It needs a bootloader with those endpoints (Papilio data-flash bootloader 0.1.4 or later); this has not been confirmed on the board.
 
@@ -44,3 +44,25 @@ The script checks the Mac ROM checksum, then uses the ESP32 bootloader's `/fpga-
 - ROM read from flash at 78 MHz with the ESP32 sharing the chip (the C64 port left the flash in continuous-read mode once; the Companion's flash recovery may be needed). Fallback if unreliable: copy the ROM into SDRAM at boot.
 - Pixel alignment of the real core against the frame buffer constants (`H_FIRST=183`, `V_FIRST=27`) and the OSD offsets.
 - The 16-bit SDRAM controller.
+
+## Flash layout
+
+The Mac ROM (128 KiB) is read from flash at **0x280000**. On a Retrocade shared with other cores keep to this layout:
+0x100000-0x1FFFFF bitstream area written by FPGA-Companion (it erases up to 2 MB from 0x100000, which includes 0x280000:
+**writing a core to flash through the Companion wipes the ROM**, load cores to SRAM or re-run `install_rom.py` afterwards),
+0x300000-0x3FFFFF Atari ST (MiSTeryNano) TOS images. The Mac ROM was first put at 0x300000 and then 0x380000 but another
+core's ROM images overwrote it, so it moved to the free area below.
+
+## Bring-up debug overlay
+
+`DEBUG_OVERLAY = 1` in `top.sv` draws 256 status bits as a 32 x 8 grid in the black border above the picture (white = 1,
+dark gray = 0). The rows run bottom to top of the list below. It exists because the core has no other visibility: the 4D1F 8172 /
+0040 002A words show the ROM is read correctly from flash, the other rows show RAM and ROM cycle counts and addresses.
+Top row (bits 31..0 of the vector): ROM phases | RAM phases | heartbeat; then ROM words 0,1; RAM read/write data; RAM read
+count | highest read address; RAM write count | highest write address; highest ROM word address | CPU reset count; ROM words 2,3
+(the reset PC); flags | ROM cycle count. Decoder: see the Journey notes. Off by default.
+
+## Testing without Apple software
+
+A zero-filled 800K image is not a Mac volume and the ROM ignores it (it only shows that the SD card mounts it). A floppy or SCSI
+test needs a real bootable image (e.g. System 6 or 7) that you own.

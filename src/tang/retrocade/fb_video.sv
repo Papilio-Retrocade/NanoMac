@@ -32,7 +32,10 @@
 module fb_video #(
     // position of the 512x342 picture inside the 640x480 frame
     parameter X0 = 64,
-    parameter Y0 = 69
+    parameter Y0 = 69,
+    // bring-up aid: draw the 256 bits of dbg as a 32 x 8 grid of squares in the
+    // black border above the picture (white = 1, dark gray = 0)
+    parameter DEBUG = 0
 ) (
     // ---- Mac side, 15.6 MHz ----
     input         clk_mac,
@@ -51,7 +54,10 @@ module fb_video #(
     // ---- on-screen display commands, Mac clock ----
     input         osd_strobe,
     input         osd_start,
-    input  [7:0]  osd_data
+    input  [7:0]  osd_data,
+
+    // ---- debug bits, Mac clock (only used if DEBUG=1) ----
+    input  [255:0] dbg
 );
 
 // ------------------------------------------------------------------
@@ -250,6 +256,20 @@ osd_u8g2 #(.H_OFFSET(-32), .V_OFFSET(12)) osd_u8g2 (
     .b_out(osd_b)
 );
 
-assign rgb = { osd_r, 2'b00, osd_g, 2'b00, osd_b, 2'b00 };
+wire [23:0] osd_rgb = { osd_r, 2'b00, osd_g, 2'b00, osd_b, 2'b00 };
+
+generate if(DEBUG) begin : dbgov
+    reg [255:0] d1, d2;
+    always @(posedge clk_hdmi) begin d1 <= dbg; d2 <= d1; end
+    wire [10:0] dx = cx - 11'd64;
+    wire [9:0]  dy = cy - 10'd4;
+    wire in_grid = cx >= 11'd64 && cx < 11'd576 && cy >= 10'd4 && cy < 10'd68;
+    wire in_sq = dx[3:0] >= 4'd2 && dx[3:0] <= 4'd13 && dy[2:0] >= 3'd1 && dy[2:0] <= 3'd6;
+    wire [7:0] idx = { dy[5:3], 5'd0 } + (8'd31 - { 3'd0, dx[8:4] });
+    wire bit_v = d2[idx];
+    assign rgb = (in_grid && in_sq) ? (bit_v ? 24'hffffff : 24'h303030) : osd_rgb;
+end else begin : nodbg
+    assign rgb = osd_rgb;
+end endgenerate
 
 endmodule

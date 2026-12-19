@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Install your own Macintosh Plus ROM into the Papilio Retrocade's SPI flash for NanoMac.
 
-NanoMac reads the Mac ROM from the FPGA's SPI flash at 0x300000 (128 kbyte, the
+NanoMac reads the Mac ROM from the FPGA's SPI flash at 0x280000 (128 kbyte, the
 byte order of the ROM dump as is). The ROM is Apple's copyright and is not part
 of this repository: use a dump of your own Mac Plus.
 
@@ -16,9 +16,9 @@ never written, and reads the flash back afterwards to compare.
 
     --check-only   only check the ROM file, don't touch the board
     --verify-only  only read the flash back and compare with the file
-    --addr         flash address, default 0x300000 (what the core reads)
+    --addr         flash address, default 0x280000 (what the core reads)
 
-Nothing below 0x300000 is touched. FPGA-Companion keeps the core bitstream in
+Nothing below 0x280000 is touched (0x300000-0x3FFFFF holds the Atari ST core's TOS images). FPGA-Companion keeps the core bitstream in
 the 2 MB from 0x100000 and erases all of it when it writes a core.
 """
 import argparse
@@ -26,8 +26,8 @@ import http.client
 import struct
 import sys
 
-ROM_FLASH_ADDR = 0x300000
-FLASH_MIN_ADDR = 0x300000      # never write below this: below is the bitstream area
+ROM_FLASH_ADDR = 0x280000
+FLASH_MIN_ADDR = 0x200000      # never write below this: below is the bitstream area
 SIZES = (64 * 1024, 128 * 1024)
 
 # Checksums (the first 4 bytes of the ROM) of the Mac Plus ROMs the core is

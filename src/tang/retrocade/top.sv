@@ -8,15 +8,15 @@
       32 bit SDRAM.
     - The ESP32-S3 running FPGA-Companion is the only MCU, on the PMOD SPI
       pins. No BL616, no M0S dock, no buttons, no LED row, no MIDI port.
-    - The Mac ROM is read from the SPI flash at 0x300000 (upstream: 0x480000,
-      which is past the end of the Retrocade's 4 MB flash). 0x300000 is
+    - The Mac ROM is read from the SPI flash at 0x280000 (upstream: 0x480000,
+      which is past the end of the Retrocade's 4 MB flash). 0x280000 is
       outside the 2 MB FPGA-Companion erases at 0x100000 when it writes a core.
     - HDMI is standard 640x480 at 60 Hz with 48 kHz audio on its own PLL. The
       Mac's 512x342 picture goes through a frame buffer (fb_video.sv) instead
       of being sent out with the Mac's own 704x370 timing.
 
     The Mac ROM is not part of this repository. Copy plusrom.bin (128 kbyte)
-    into the flash at 0x300000, see ../../../RETROCADE.md.
+    into the flash at 0x280000, see ../../../RETROCADE.md.
 */
 
 module top(
@@ -66,8 +66,8 @@ module top(
 
 `define PIXEL_CLOCK 15600000
 
-// flash offset of the Mac Plus ROM: 0x300000 bytes = 0x180000 16 bit words
-localparam [21:0] ROM_FLASH_WORD_ADDR = 22'h180000;
+// flash offset of the Mac Plus ROM: 0x280000 bytes = 0x140000 16 bit words
+localparam [21:0] ROM_FLASH_WORD_ADDR = 22'h140000;
 
 wire clk_x5;
 wire pll_lock;
@@ -375,7 +375,7 @@ flash flash (
 			  .resetn(pll_lock),
 			  .ready(flash_ready),
 
-			  // chipset read interface: ROM at flash offset 0x300000
+			  // chipset read interface: ROM at flash offset 0x280000
 			  .address({ROM_FLASH_WORD_ADDR[21:18], rom_addr }), // 16 bit word address
 			  .cs(phase == 1),
 			  .dout( rom_data ),
@@ -466,7 +466,74 @@ always @(posedge clk_hdmi or negedge pll_hdmi_lock)
     else               hdmi_reset_s <= { hdmi_reset_s[1:0], 1'b0 };
 wire hdmi_reset = hdmi_reset_s[2];
 
-fb_video fb_video (
+// ---- bring-up debug (DEBUG_OVERLAY=1 draws these on the HDMI border) ----
+localparam DEBUG_OVERLAY = 0;   // 1 draws status bits on the HDMI border, see RETROCADE.md
+reg  [15:0] dbg_rom_cnt, dbg_wr_cnt, dbg_rd_cnt;
+reg  [15:0] dbg_cap0, dbg_cap1, dbg_cap2, dbg_cap3, dbg_rd_data, dbg_wr_data;
+reg  [17:0] dbg_max_rom;
+reg  [20:0] dbg_max_wr, dbg_max_rd;
+reg  [7:0]  dbg_rst_cnt, dbg_rom_ph, dbg_ram_ph;
+reg  [23:0] dbg_beat;
+reg         dbg_ever_rom, dbg_ever_oe, dbg_ever_we, dbg_ever_ph7;
+reg         cpu_reset_d, rom_oe_d, ram_oe_d;
+always @(posedge clk_pixel) begin
+    dbg_beat <= dbg_beat + 24'd1;
+    cpu_reset_d <= cpu_reset;
+    rom_oe_d <= !rom_oe_n;
+    ram_oe_d <= sdram_oe;
+    if(cpu_reset && !cpu_reset_d && dbg_rst_cnt != 8'hff) dbg_rst_cnt <= dbg_rst_cnt + 8'd1;
+    if(phase == 3'd7) dbg_ever_ph7 <= 1'b1;
+
+    // ROM cycles: count each one, remember the words at the start of the ROM.
+    // The word is sampled on every clock of the cycle, so the last sample wins.
+    if(!rom_oe_n) begin
+        dbg_ever_rom <= 1'b1;
+        dbg_rom_ph[phase] <= 1'b1;
+        if(rom_addr > dbg_max_rom) dbg_max_rom <= rom_addr;
+        if(rom_addr == 18'd0) dbg_cap0 <= rom_data;
+        if(rom_addr == 18'd1) dbg_cap1 <= rom_data;
+        if(rom_addr == 18'd2) dbg_cap2 <= rom_data;
+        if(rom_addr == 18'd3) dbg_cap3 <= rom_data;
+        if(!rom_oe_d && dbg_rom_cnt != 16'hffff) dbg_rom_cnt <= dbg_rom_cnt + 16'd1;
+    end
+
+    // RAM cycles
+    if(sdram_oe) begin
+        dbg_ever_oe <= 1'b1;
+        dbg_ram_ph[phase] <= 1'b1;
+        if(sdram_we) begin
+            dbg_ever_we <= 1'b1;
+            if(!ram_oe_d && dbg_wr_cnt != 16'hffff) dbg_wr_cnt <= dbg_wr_cnt + 16'd1;
+            if(ram_addr > dbg_max_wr) dbg_max_wr <= ram_addr;
+            dbg_wr_data <= sdram_din;
+        end else begin
+            if(!ram_oe_d && dbg_rd_cnt != 16'hffff) dbg_rd_cnt <= dbg_rd_cnt + 16'd1;
+            if(ram_addr > dbg_max_rd) dbg_max_rd <= ram_addr;
+            dbg_rd_data <= sdram_dout;
+        end
+    end
+end
+wire [255:0] dbg_bits = {
+    // row 0: pll_lock ram_ready flash_ready osd_reset cpu_reset ever(rom oe we ph7), ROM cycle count
+    pll_lock, ram_ready, flash_ready, osd_reset, cpu_reset, dbg_ever_rom, dbg_ever_oe, dbg_ever_we,
+    dbg_ever_ph7, 7'b0, dbg_rom_cnt,
+    // row 1: ROM words at word address 2 and 3 (reset PC, expect 0040 002A)
+    dbg_cap2, dbg_cap3,
+    // row 2: highest ROM word address read, number of CPU resets
+    dbg_max_rom, dbg_rst_cnt, 6'b0,
+    // row 3: RAM writes: count, highest address [20:5]
+    dbg_wr_cnt, dbg_max_wr[20:5],
+    // row 4: RAM reads: count, highest address [20:5]
+    dbg_rd_cnt, dbg_max_rd[20:5],
+    // row 5: last RAM read data, last RAM write data
+    dbg_rd_data, dbg_wr_data,
+    // row 6: ROM words at word address 0 and 1 (expect 4D1F 8172)
+    dbg_cap0, dbg_cap1,
+    // row 7: phases with a ROM cycle, phases with a RAM cycle, heartbeat
+    dbg_rom_ph, dbg_ram_ph, dbg_beat[23:8]
+};
+
+fb_video #(.DEBUG(DEBUG_OVERLAY)) fb_video (
     .clk_mac(clk_pixel),
     .reset_mac(!pll_lock),
     .pix(pix),
@@ -481,7 +548,8 @@ fb_video fb_video (
 
     .osd_strobe(mcu_osd_strobe),
     .osd_start(mcu_start),
-    .osd_data(mcu_data_out)
+    .osd_data(mcu_data_out),
+    .dbg(dbg_bits)
 );
 
 /* -------------------- HDMI audio -------------------- */
