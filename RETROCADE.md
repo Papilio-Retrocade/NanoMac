@@ -40,7 +40,8 @@ The script checks the Mac ROM checksum, then uses the ESP32 bootloader's `/fpga-
 
 ## Not verified
 
-- Anything on hardware: Happy Mac boot, floppies, SCSI, keyboard, mouse, HDMI on a monitor.
+- Verified on the board (Dec 19 2026): ROM boot, 800K and 400K floppies (System 6.0.7, Dark Castle, Shuffle Puck), USB mouse (Finder, menus, game launch, paddle), HDMI picture through a capture card.
+- Still open: SCSI hard disk, sound, floppy writes, USB keyboard in a game (Dark Castle's hero kept leaning to one side with the mouse; cause not known), HDMI on a physical monitor.
 - ROM read from flash at 78 MHz with the ESP32 sharing the chip (the C64 port left the flash in continuous-read mode once; the Companion's flash recovery may be needed). Fallback if unreliable: copy the ROM into SDRAM at boot.
 - Pixel alignment of the real core against the frame buffer constants (`H_FIRST=183`, `V_FIRST=27`) and the OSD offsets.
 - The 16-bit SDRAM controller.
