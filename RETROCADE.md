@@ -38,6 +38,8 @@ The script checks the Mac ROM checksum, then uses the ESP32 bootloader's `/fpga-
 
     iverilog -g2012 -o fb.vvp sim/fb_video_tb.sv src/tang/retrocade/fb_video.sv sim/osd_u8g2_sim.v && vvp fb.vvp
 
+Note: after loading the core to SRAM the Companion restarts with no floppy mounted. Mount the image again with the OSD closed (`/rom-load`), then use OSD > Reset.
+
 ## Not verified
 
 - Verified on the board (Dec 19 2026): ROM boot, 800K and 400K floppies (System 6.0.7, Dark Castle, Shuffle Puck), USB mouse (Finder, menus, game launch, paddle), HDMI picture through a capture card.
