@@ -120,6 +120,11 @@ end
 assign cx_out = cx;
 assign cy_out = cy;
 
+// video_data_period is registered from cx, so rgb has to be delayed by one pixel
+// clock to stay aligned with the mode flags
+logic [23:0] rgb_d;
+always_ff @(posedge clk_pixel) rgb_d <= rgb;
+
 // See Section 5.2
 logic video_data_period = 0;
 always_ff @(posedge clk_pixel)
@@ -224,7 +229,7 @@ generate
             else
             begin
                 mode <= data_island_guard ? 3'd4 : data_island_period ? 3'd3 : video_guard ? 3'd2 : video_data_period ? 3'd1 : 3'd0;
-                video_data <= rgb;
+                video_data <= rgb_d;
                 control_data <= {{1'b0, data_island_preamble}, {1'b0, video_preamble || data_island_preamble}, {vsync, hsync}}; // ctrl3, ctrl2, ctrl1, ctrl0, vsync, hsync
                 data_island_data[11:4] <= packet_data[8:1];
                 data_island_data[3] <= cx != 0;
@@ -246,7 +251,7 @@ generate
             else
             begin
                 mode <= video_data_period ? 3'd1 : 3'd0;
-                video_data <= rgb;
+                video_data <= rgb_d;
                 control_data <= {4'b0000, {vsync, hsync}}; // ctrl3, ctrl2, ctrl1, ctrl0, vsync, hsync
             end
         end

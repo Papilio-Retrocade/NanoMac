@@ -110,6 +110,8 @@ always @(posedge clk_hdmi) begin
         border_errors = border_errors + 1;
     if(frame == 14) begin
         $display("LAT=%0d: %0d HDMI frames fully correct, %0d torn, %0d wrong pixels of %0d, %0d non black border pixels", LAT, frames_ok, tears, errors, checked, border_errors);
+        if(frames_ok != 10 || tears != 0 || errors != 0 || border_errors != 0)
+            $fatal(1, "fb_video_tb FAILED");
         $finish;
     end
 end

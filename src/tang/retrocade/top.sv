@@ -10,7 +10,8 @@
       pins. No BL616, no M0S dock, no buttons, no LED row, no MIDI port.
     - The Mac ROM is read from the SPI flash at 0x280000 (upstream: 0x480000,
       which is past the end of the Retrocade's 4 MB flash). 0x280000 is
-      outside the 2 MB FPGA-Companion erases at 0x100000 when it writes a core.
+      inside the 2 MB FPGA-Companion erases from 0x100000 when it writes a core
+      to flash: load cores to SRAM or re-run install_rom.py afterwards.
     - HDMI is standard 640x480 at 60 Hz with 48 kHz audio on its own PLL. The
       Mac's 512x342 picture goes through a frame buffer (fb_video.sv) instead
       of being sent out with the Mac's own 704x370 timing.

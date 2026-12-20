@@ -28,7 +28,7 @@ import sys
 
 ROM_FLASH_ADDR = 0x280000
 FLASH_MIN_ADDR = 0x200000      # never write below this: below is the bitstream area
-SIZES = (64 * 1024, 128 * 1024)
+SIZES = (128 * 1024,)   # the core reads 128 KiB (a 64 KiB image would leave the upper half unprogrammed)
 
 # Checksums (the first 4 bytes of the ROM) of the Mac Plus ROMs the core is
 # meant for. Other ROMs with a correct checksum are accepted with a warning.

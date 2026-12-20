@@ -64,6 +64,12 @@ wire [91:0]  timing = {  htiming, vtiming, cea };
 sub("localparam real VIDEO_RATE = 32E6;", "localparam real VIDEO_RATE = 25.2E6;")
 
 sub("// See Section 5.2\nlogic video_data_period = 0;",
-    "assign cx_out = cx;\nassign cy_out = cy;\n\n// See Section 5.2\nlogic video_data_period = 0;")
+"assign cx_out = cx;\nassign cy_out = cy;\n\n"
+"// video_data_period is registered from cx, so rgb has to be delayed by one pixel\n"
+"// clock to stay aligned with the mode flags\n"
+"logic [23:0] rgb_d;\nalways_ff @(posedge clk_pixel) rgb_d <= rgb;\n\n"
+"// See Section 5.2\nlogic video_data_period = 0;")
+
+sub("video_data <= rgb;", "video_data <= rgb_d;", count=2)
 
 open(dst, "w", encoding="utf-8", newline="").write(t.replace("\n", nl))

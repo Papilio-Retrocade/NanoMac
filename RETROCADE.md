@@ -11,7 +11,7 @@ BSRAM is nearly full; the frame buffer is ten 1Kx18 slabs per buffer because one
 |---|---|
 | Top | `src/tang/retrocade/top.sv`, pins in `nanomac.cst`, constraints in `nanomac.sdc` |
 | SDRAM | `sdram.v`: 16-bit chip, 13-bit address, no CKE, chip select on L14 |
-| ROM | Read from flash at 0x280000 (upstream: 0x480000, past the end of the 4 MB flash). Outside the 2 MB the FPGA Companion erases at 0x100000 and clear of the Atari ST core's TOS images at 0x300000-0x37FFFF. |
+| ROM | Read from flash at 0x280000 (upstream: 0x480000, past the end of the 4 MB flash). Inside the 2 MB the FPGA Companion erases from 0x100000 when it writes a core to flash (re-run `install_rom.py` afterwards); clear of the Atari ST core's TOS images at 0x300000-0x37FFFF. |
 | HDMI | `fb_video.sv` + `hdmi_640x480.sv`: the Mac picture (512x342, 1 bpp) is written into a double-buffered block RAM frame buffer (2 x 9,728 x 18 bit, about 20 BSRAM) and sent out as standard 640x480 @ 60 Hz, audio at 48 kHz. Picture is centered with black borders. Fixes upstream issue #2. |
 | Buttons / MIDI | The Retrocade has none; tied off |
 
@@ -19,13 +19,13 @@ BSRAM is nearly full; the frame buffer is ten 1Kx18 slabs per buffer because one
 
 Gowin IDE 1.9.11.03 (Education works):
 
-    gw_sh src/build_retrocade.tcl
+    cd src && gw_sh build_retrocade.tcl
 
 The "Running inference" stage takes about **36 minutes** with this core (the same happens on the stock Nano 20K project and is reported in upstream issue #8). It is not a hang. The slow part is the 12 KB `track_buffer` in `floppy_track_buffer.v`; restructuring it did not help and broke inference, so it is left as upstream has it. Budget about 40 minutes per build.
 
 ## Installing the Mac ROM
 
-Apple's ROM is not included. Use a ROM dump from your own Mac Plus (64 or 128 KiB):
+Apple's ROM is not included. Use a ROM dump from your own Mac Plus (128 KiB):
 
     python scripts/install_rom.py --check-only plusrom.bin      # validate only
     python scripts/install_rom.py <board-ip> plusrom.bin        # write to flash at 0x280000 and read back
