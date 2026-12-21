@@ -11,7 +11,7 @@ BSRAM is nearly full; the frame buffer is ten 1Kx18 slabs per buffer because one
 |---|---|
 | Top | `src/tang/retrocade/top.sv`, pins in `nanomac.cst`, constraints in `nanomac.sdc` |
 | SDRAM | `sdram.v`: 16-bit chip, 13-bit address, no CKE, chip select on L14 |
-| ROM | Read from flash at 0x280000 (upstream: 0x480000, past the end of the 4 MB flash). Inside the 2 MB the FPGA Companion erases from 0x100000 when it writes a core to flash (re-run `install_rom.py` afterwards); clear of the Atari ST core's TOS images at 0x300000-0x37FFFF. |
+| ROM | Read from flash at 0x480000, the upstream address (the Retrocade flash is 8 MB). Clear of the core bitstream, the Atari ST TOS images and the Kickstart slots; see `retrocade-hardware/flash-memory-map.md` in papilio-works. |
 | HDMI | `fb_video.sv` + `hdmi_640x480.sv`: the Mac picture (512x342, 1 bpp) is written into a double-buffered block RAM frame buffer (2 x 9,728 x 18 bit, about 20 BSRAM) and sent out as standard 640x480 @ 60 Hz, audio at 48 kHz. Picture is centered with black borders. Fixes upstream issue #2. |
 | Buttons / MIDI | The Retrocade has none; tied off |
 
@@ -28,7 +28,7 @@ The "Running inference" stage takes about **36 minutes** with this core (the sam
 Apple's ROM is not included. Use a ROM dump from your own Mac Plus (128 KiB):
 
     python scripts/install_rom.py --check-only plusrom.bin      # validate only
-    python scripts/install_rom.py <board-ip> plusrom.bin        # write to flash at 0x280000 and read back
+    python scripts/install_rom.py <board-ip> plusrom.bin        # write to flash at 0x480000 and read back
 
 The script checks the Mac ROM checksum, then uses the ESP32 bootloader's `/fpga-flash-write` and `/fpga-flash-read` endpoints on port 3232. It needs a bootloader with those endpoints (Papilio data-flash bootloader 0.1.4 or later); this has not been confirmed on the board.
 
@@ -50,11 +50,10 @@ Note: after loading the core to SRAM the Companion restarts with no floppy mount
 
 ## Flash layout
 
-The Mac ROM (128 KiB) is read from flash at **0x280000**. On a Retrocade shared with other cores keep to this layout:
-0x100000-0x1FFFFF bitstream area written by FPGA-Companion (it erases up to 2 MB from 0x100000, which includes 0x280000:
-**writing a core to flash through the Companion wipes the ROM**, load cores to SRAM or re-run `install_rom.py` afterwards),
-0x300000-0x3FFFFF Atari ST (MiSTeryNano) TOS images. The Mac ROM was first put at 0x300000 and then 0x380000 but another
-core's ROM images overwrote it, so it moved to the free area below.
+The Mac ROM (128 KiB) is read from flash at **0x480000**, the upstream NanoMac address. The Retrocade flash is 8 MB; the other
+cores use 0x000000 (bitstream), 0x100000-0x1FFFFF (Atari ST TOS), 0x200000-0x21FFFF (C64 1541 DOS), 0x400000-0x47FFFF
+(Amiga Kickstart 3.1) and 0x700000-0x77FFFF (Kickstart 1.3). Writing a core to flash does not touch 0x480000.
+The full map is `retrocade-hardware/flash-memory-map.md` in papilio-works. Earlier builds used 0x280000: that copy can be erased.
 
 ## Bring-up debug overlay
 

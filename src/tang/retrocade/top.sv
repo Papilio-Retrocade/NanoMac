@@ -8,16 +8,14 @@
       32 bit SDRAM.
     - The ESP32-S3 running FPGA-Companion is the only MCU, on the PMOD SPI
       pins. No BL616, no M0S dock, no buttons, no LED row, no MIDI port.
-    - The Mac ROM is read from the SPI flash at 0x280000 (upstream: 0x480000,
-      which is past the end of the Retrocade's 4 MB flash). 0x280000 is
-      inside the 2 MB FPGA-Companion erases from 0x100000 when it writes a core
-      to flash: load cores to SRAM or re-run install_rom.py afterwards.
+    - The Mac ROM is read from the SPI flash at 0x480000, the upstream
+      address (the Retrocade flash is 8 MB).
     - HDMI is standard 640x480 at 60 Hz with 48 kHz audio on its own PLL. The
       Mac's 512x342 picture goes through a frame buffer (fb_video.sv) instead
       of being sent out with the Mac's own 704x370 timing.
 
     The Mac ROM is not part of this repository. Copy plusrom.bin (128 kbyte)
-    into the flash at 0x280000, see ../../../RETROCADE.md.
+    into the flash at 0x480000, see ../../../RETROCADE.md.
 */
 
 module top(
@@ -67,8 +65,8 @@ module top(
 
 `define PIXEL_CLOCK 15600000
 
-// flash offset of the Mac Plus ROM: 0x280000 bytes = 0x140000 16 bit words
-localparam [21:0] ROM_FLASH_WORD_ADDR = 22'h140000;
+// flash offset of the Mac Plus ROM: 0x480000 bytes = 0x240000 16 bit words
+localparam [21:0] ROM_FLASH_WORD_ADDR = 22'h240000;
 
 wire clk_x5;
 wire pll_lock;
@@ -376,7 +374,7 @@ flash flash (
 			  .resetn(pll_lock),
 			  .ready(flash_ready),
 
-			  // chipset read interface: ROM at flash offset 0x280000
+			  // chipset read interface: ROM at flash offset 0x480000
 			  .address({ROM_FLASH_WORD_ADDR[21:18], rom_addr }), // 16 bit word address
 			  .cs(phase == 1),
 			  .dout( rom_data ),
